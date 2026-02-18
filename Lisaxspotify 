@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>LisaXspotify • Compact Tracker</title>
+<style>
+:root{
+  --bg:#1e1e1e;
+  --card:#2c2c2c;
+  --ruby:#b11226;
+  --ruby2:#e32636;
+  --muted:#aaa;
+  --bar-bg:#333;
+}
+body{
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:var(--bg);
+  color:var(--ruby2);
+  text-align:center;
+  font-size:14px;
+}
+header{
+  padding:30px;
+  background:linear-gradient(90deg,#2a2a2a,var(--card));
+}
+h1{margin:0;font-size:32px;color:var(--ruby2);}
+section{padding:15px;}
+.card{
+  background: var(--card);
+  padding:15px;
+  margin:15px auto;
+  width:95%;
+  max-width:900px;
+  border-radius:12px;
+  box-shadow:0 0 15px rgba(177,18,38,.35);
+  font-size:13px;
+}
+.song{
+  background:#2b2b2b;
+  margin-top:10px;
+  padding:10px;
+  border-radius:10px;
+  text-align:left;
+}
+.progress{
+  width:100%;
+  height:14px;
+  background:var(--bar-bg);
+  border-radius:20px;
+  overflow:hidden;
+  margin-top:6px;
+}
+.bar{
+  height:100%;
+  width:0%;
+  background:linear-gradient(90deg,var(--ruby),var(--ruby2));
+  transition:width 0.7s ease;
+}
+.small{font-size:11px;color:var(--muted);}
+input{width:80px;padding:2px;border-radius:4px;border:none;margin-left:5px;}
+button{margin-left:5px;padding:3px 6px;border:none;border-radius:4px;background:var(--ruby);color:#fff;cursor:pointer;font-size:12px;}
+button:hover{background:var(--ruby2);}
+#achievements{max-height:120px;overflow-y:auto;}
+footer{padding:10px;background:#111;color:#aaa;font-size:11px;}
+</style>
+</head>
+<body>
+
+<header>
+<h1>LisaXspotify</h1>
+<p class="small">Compact Daily Streams Tracker • Ruby Edition</p>
+</header>
+
+<section>
+<div class="card">
+<h2>🏆 Latest Achievements</h2>
+<div id="achievements"></div>
+</div>
+</section>
+
+<section>
+<div class="card">
+<h2>🌍 TOTAL STREAMS</h2>
+<h1 id="total">0</h1>
+<p class="small">Auto-updated every 5 seconds</p>
+</div>
+</section>
+
+<section>
+<div class="card">
+<h2>🎵 Song Progress</h2>
+<div id="songsContainer"></div>
+</div>
+</section>
+
+<footer>© 2026 LisaXspotify</footer>
+
+<script>
+// Цели для песен
+const rounds=[10000000,20000000,50000000,100000000,200000000,500000000,1000000000,2000000000];
+
+// Песни и стартовые стримы
+let songsData = {
+"BORN AGAIN": {count:333063099,daily:431946},
+"ROCKSTAR": {count:545867714,daily:520861},
+"ELASTIGIRL": {count:32986208,daily:42952},
+"THUNDER": {count:33626821,daily:47125},
+"NEW WOMAN": {count:384817804,daily:207303},
+"FXCK UP THE WORLD (FT. FUTURE)": {count:98924425,daily:94855},
+"RAPUNZEL (FT. MEGAN THEE STALLION)": {count:21292219,daily:23143},
+"MOONLIT FLOOR (KISS ME)": {count:403432285,daily:225028},
+"WHEN I'M WITH YOU (FT. TYLA)": {count:51258734,daily:63103},
+"BADGRRL": {count:17525727,daily:23067},
+"LIFESTYLE": {count:42504513,daily:60614},
+"CHILL": {count:64094486,daily:75347},
+"DREAM": {count:78842884,daily:144231},
+"FXCK UP THE WORLD (SOLO)": {count:42518953,daily:70003},
+"RAPUNZEL (SOLO)": {count:13677500,daily:17505},
+"LALISA": {count:626361403,daily:131965},
+"MONEY": {count:1389346007,daily:265127},
+"SEXY GIRL": {count:339655737,daily:60915},
+"SHOONG!": {count:213877202,daily:45898},
+"PRICELESS": {count:92318587,daily:87469}
+};
+
+// Инициализация целей
+for(let s in songsData) songsData[s].goal=rounds.find(r=>r>songsData[s].count)||songsData[s].count;
+
+// Создаём элементы песен
+function buildSongs(){
+  const container=document.getElementById("songsContainer");
+  for(let s in songsData){
+    const div=document.createElement("div");
+    div.className="song";
+    div.innerHTML=`
+      <h3>${s}</h3>
+      <p>Streams: <span id="song-${s}">${songsData[s].count.toLocaleString()}</span></p>
+      <div class="progress"><div class="bar" id="bar-${s}"></div></div>
+      <p class="small" id="goal-${s}">Goal: ${songsData[s].goal.toLocaleString()}</p>
+      <p>Update: <input type="number" id="input-${s}" value="${songsData[s].count}"><button onclick="manualUpdate('${s}')">Update</button></p>
+    `;
+    container.appendChild(div);
+  }
+}
+
+// Ручное обновление
+function manualUpdate(song){
+  const input=document.getElementById("input-"+song);
+  const value=parseInt(input.value);
+  if(isNaN(value)||value<0) return;
+  songsData[song].count=value;
+  updateDisplay();
+}
+
+// Добавление достижения
+function addAchievement(text){
+  const box=document.getElementById("achievements");
+  const p=document.createElement("p");
+  const d=new Date().toISOString().slice(0,10);
+  p.innerHTML=`📅 ${d} — ${text}`;
+  box.prepend(p);
+  if(box.childElementCount>10) box.removeChild(box.lastChild); // максимум 10
+}
+
+// Обновление всех песен каждые 5 секунд
+function updateDisplay(){
+  let total=0;
+  for(let s in songsData){
+    const song=songsData[s];
+    // Авто прирост каждые 5 секунд
+    song.count+=Math.floor(song.daily/17280); // 24*60*60/5=17280
+
+    document.getElementById("song-"+s).innerText=song.count.toLocaleString();
+
+    // Проверка достижения цели
+    if(song.count>=song.goal){
+      addAchievement(`${s.toUpperCase()} reached ${song.goal.toLocaleString()} streams!`);
+      song.goal=rounds.find(r=>r>song.goal)||song.goal;
+      document.getElementById("goal-"+s).innerText=`Goal: ${song.goal.toLocaleString()}`;
+    }
+
+    let pct=Math.min(song.count/song.goal*100,100);
+    document.getElementById("bar-"+s).style.width=pct+"%";
+
+    total+=song.count;
+  }
+  document.getElementById("total").innerText=total.toLocaleString();
+}
+
+// Инициализация
+buildSongs();
+updateDisplay();
+setInterval(updateDisplay,5000);
+</script>
+
+</body>
+</html>
